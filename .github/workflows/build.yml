@@ -31,7 +31,7 @@ jobs:
           yes | sdkmanager --licenses
           sdkmanager --install "ndk;27.2.12479018"
 
-      - name: Download Android Mod Loader source
+      - name: Download Android Mod Loader
         run: |
           set -e
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git aml-source
@@ -39,14 +39,22 @@ jobs:
           cp -r aml-source/mod third_party/AndroidModLoader/
           test -f third_party/AndroidModLoader/mod/amlmod.h
           test -f third_party/AndroidModLoader/mod/logger.cpp
+          test -f third_party/AndroidModLoader/mod/config.cpp
 
-      - name: Verify build configuration
+      - name: Download SAUtils interface
+        run: |
+          set -e
+          git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git sautils-source
+          mkdir -p third_party/SAUtils
+          cp sautils-source/isautils.h third_party/SAUtils/
+          test -f third_party/SAUtils/isautils.h
+
+      - name: Verify project files
         run: |
           set -e
           test -f Android.mk
           test -f Application.mk
           test -f main.cpp
-          test -d "$ANDROID_HOME/ndk/27.2.12479018"
 
       - name: Build ARM32 and ARM64
         run: |
@@ -64,11 +72,7 @@ jobs:
       - name: Verify compiled libraries
         run: |
           set -e
-          echo "=== Build output ==="
           find build/libs -type f -name "*.so" -print
-
-          test -d build/libs/armeabi-v7a
-          test -d build/libs/arm64-v8a
 
           test -n "$(find build/libs/armeabi-v7a -name '*.so' -print -quit)"
           test -n "$(find build/libs/arm64-v8a -name '*.so' -print -quit)"
