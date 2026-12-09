@@ -1,3 +1,4 @@
+
 #include <mod/amlmod.h>
 #include <mod/logger.h>
 #include <mod/config.h>
@@ -7,7 +8,7 @@
 MYMODCFGNAME(
     com.drezz.extgrafikgl32,
     ExtGrafikGL3_2,
-    0.4,
+    0.5,
     DrezzGG,
     ExtGrafikGL3_2
 )
@@ -17,9 +18,6 @@ NEEDGAME(com.rockstargames.gtasa)
 BEGIN_DEPLIST()
     ADD_DEPENDENCY_VER(net.rusjj.gtasa.utils, 1.3)
 END_DEPLIST()
-
-// This file registers and saves graphics options.
-// It does NOT implement the rendering effects yet.
 
 enum SettingIndex
 {
@@ -66,48 +64,51 @@ struct SettingInfo
 
 static const SettingInfo settingInfo[SETTING_COUNT] =
 {
-    {"ResolutionScale",       "Rendering", 100, 150},
-    {"AAMethod",              "AntiAliasing", 0, 3},
-    {"MSAASamples",            "AntiAliasing", 0, 3},
-    {"FXAAQuality",            "AntiAliasing", 1, 3},
-    {"SMAAQuality",            "AntiAliasing", 1, 3},
-    {"Sharpening",             "AntiAliasing", 0, 3},
-    {"AnisotropicFiltering",    "Texture", 0, 4},
-    {"TextureQuality",          "Texture", 1, 3},
-    {"Mipmap",                  "Texture", 1, 1},
-    {"TextureLODBias",          "Texture", 2, 4},
-    {"TextureEnhancement",      "Texture", 0, 3},
-    {"ShadowQuality",           "Lighting", 0, 4},
-    {"ShadowFiltering",         "Lighting", 0, 2},
-    {"AOMethod",                "Lighting", 0, 2},
-    {"AOQuality",               "Lighting", 1, 3},
-    {"Bloom",                   "Lighting", 0, 3},
-    {"HDR",                     "Lighting", 0, 1},
-    {"ColorCorrection",         "Lighting", 0, 1},
-    {"WaterReflection",         "Reflection", 0, 3},
-    {"SSR",                     "Reflection", 0, 3},
-    {"ReflectionQuality",       "Reflection", 1, 3},
-    {"ReflectionResolution",    "Reflection", 1, 3},
-    {"RenderQuality",           "Rendering", 1, 3},
-    {"ShaderQuality",           "Rendering", 1, 3},
-    {"PostProcessing",          "Rendering", 0, 3},
-    {"DepthOfField",            "Rendering", 0, 1},
-    {"Vignette",                "Rendering", 0, 1},
-    {"ChromaticAberration",     "Rendering", 0, 3},
-    {"MotionBlur",              "Rendering", 0, 3},
-    {"ToneMapping",             "Rendering", 0, 3}
+    {"ResolutionScale", "Rendering", 100, 150},
+    {"AAMethod", "AntiAliasing", 0, 3},
+    {"MSAASamples", "AntiAliasing", 0, 3},
+    {"FXAAQuality", "AntiAliasing", 1, 3},
+    {"SMAAQuality", "AntiAliasing", 1, 3},
+    {"Sharpening", "AntiAliasing", 0, 3},
+    {"AnisotropicFiltering", "Texture", 0, 4},
+    {"TextureQuality", "Texture", 1, 3},
+    {"Mipmap", "Texture", 1, 1},
+    {"TextureLODBias", "Texture", 2, 4},
+    {"TextureEnhancement", "Texture", 0, 3},
+    {"ShadowQuality", "Lighting", 0, 4},
+    {"ShadowFiltering", "Lighting", 0, 2},
+    {"AOMethod", "Lighting", 0, 2},
+    {"AOQuality", "Lighting", 1, 3},
+    {"Bloom", "Lighting", 0, 3},
+    {"HDR", "Lighting", 0, 1},
+    {"ColorCorrection", "Lighting", 0, 1},
+    {"WaterReflection", "Reflection", 0, 3},
+    {"SSR", "Reflection", 0, 3},
+    {"ReflectionQuality", "Reflection", 1, 3},
+    {"ReflectionResolution", "Reflection", 1, 3},
+    {"RenderQuality", "Rendering", 1, 3},
+    {"ShaderQuality", "Rendering", 1, 3},
+    {"PostProcessing", "Rendering", 0, 3},
+    {"DepthOfField", "Rendering", 0, 1},
+    {"Vignette", "Rendering", 0, 1},
+    {"ChromaticAberration", "Rendering", 0, 3},
+    {"MotionBlur", "Rendering", 0, 3},
+    {"ToneMapping", "Rendering", 0, 3}
 };
 
 static int values[SETTING_COUNT] = {};
 static int* settingPointers[SETTING_COUNT] = {};
+
 static int preset = 0;
 static int* presetPointer = nullptr;
 
 static ISAUtils* sautils = nullptr;
-static eTypeOfSettings graphicsTab;
+static eTypeOfSettings graphicsTab = {};
+
+static bool shaderBridgeReady = false;
 
 // --------------------------------------------------
-// MENU LABELS
+// MENU OPTIONS
 // --------------------------------------------------
 
 static const char* presetOptions[] = {
@@ -171,12 +172,17 @@ static const char* toneMappingOptions[] = {
 };
 
 // --------------------------------------------------
-// CONFIG SAVE / LOAD
+// CONFIG
 // --------------------------------------------------
 
-static void SaveInt(const char* key, int value, const char* section)
+static void SaveInt(
+    const char* key,
+    int value,
+    const char* section
+)
 {
     ConfigEntry* entry = cfg->Bind(key, value, section);
+
     if (!entry)
         return;
 
@@ -188,7 +194,13 @@ static void SaveInt(const char* key, int value, const char* section)
 static void SaveAllSettings()
 {
     for (int i = 0; i < SETTING_COUNT; ++i)
-        SaveInt(settingInfo[i].key, values[i], settingInfo[i].section);
+    {
+        SaveInt(
+            settingInfo[i].key,
+            values[i],
+            settingInfo[i].section
+        );
+    }
 }
 
 static void MarkCustomPreset()
@@ -196,20 +208,25 @@ static void MarkCustomPreset()
     preset = 4;
 
     if (presetPointer)
-        *presetPointer = 4;
+        *presetPointer = preset;
 
     SaveInt("GraphicsPreset", preset, "General");
 }
 
-static int ClampValue(int value, int maximum, int defaultValue)
+static int ClampValue(
+    int value,
+    int maximum,
+    int defaultValue
+)
 {
     if (value < 0 || value > maximum)
         return defaultValue;
+
     return value;
 }
 
 // --------------------------------------------------
-// PRESET APPLICATION
+// PRESETS
 // --------------------------------------------------
 
 static void ApplyPresetValues(int selectedPreset)
@@ -217,34 +234,31 @@ static void ApplyPresetValues(int selectedPreset)
     for (int i = 0; i < SETTING_COUNT; ++i)
         values[i] = 0;
 
-    // Keep the slider inside its valid 50-150 range even when effects are OFF.
     values[RESOLUTION_SCALE] = 100;
 
-    if (selectedPreset == 1) // LOW
+    if (selectedPreset == 1)
     {
         values[RESOLUTION_SCALE] = 75;
-        values[AA_METHOD] = 1;          // FXAA
+        values[AA_METHOD] = 1;
         values[FXAA_QUALITY] = 0;
-        values[ANISOTROPIC] = 1;        // 2X
+        values[ANISOTROPIC] = 1;
         values[TEXTURE_QUALITY] = 0;
         values[MIPMAP] = 1;
         values[SHADOW_QUALITY] = 1;
-        values[AO_METHOD] = 0;
-        values[BLOOM] = 0;
         values[RENDER_QUALITY] = 0;
         values[SHADER_QUALITY] = 0;
     }
-    else if (selectedPreset == 2) // MEDIUM
+    else if (selectedPreset == 2)
     {
         values[RESOLUTION_SCALE] = 90;
         values[AA_METHOD] = 1;
         values[FXAA_QUALITY] = 1;
-        values[ANISOTROPIC] = 2;        // 4X
+        values[ANISOTROPIC] = 2;
         values[TEXTURE_QUALITY] = 1;
         values[MIPMAP] = 1;
         values[SHADOW_QUALITY] = 2;
-        values[SHADOW_FILTER] = 1;      // PCF
-        values[AO_METHOD] = 1;          // SSAO
+        values[SHADOW_FILTER] = 1;
+        values[AO_METHOD] = 1;
         values[AO_QUALITY] = 0;
         values[BLOOM] = 1;
         values[COLOR_CORRECTION] = 1;
@@ -255,19 +269,19 @@ static void ApplyPresetValues(int selectedPreset)
         values[SHADER_QUALITY] = 1;
         values[POST_PROCESSING] = 1;
     }
-    else if (selectedPreset == 3) // ULTRA
+    else if (selectedPreset == 3)
     {
         values[RESOLUTION_SCALE] = 100;
-        values[AA_METHOD] = 2;          // SMAA
+        values[AA_METHOD] = 2;
         values[SMAA_QUALITY] = 3;
         values[SHARPENING] = 2;
-        values[ANISOTROPIC] = 4;        // 16X
+        values[ANISOTROPIC] = 4;
         values[TEXTURE_QUALITY] = 3;
         values[MIPMAP] = 1;
         values[TEXTURE_ENHANCEMENT] = 3;
         values[SHADOW_QUALITY] = 4;
         values[SHADOW_FILTER] = 2;
-        values[AO_METHOD] = 1;          // SSAO
+        values[AO_METHOD] = 1;
         values[AO_QUALITY] = 3;
         values[BLOOM] = 3;
         values[HDR] = 1;
@@ -294,7 +308,11 @@ static void ApplyPresetValues(int selectedPreset)
     SaveAllSettings();
 }
 
-static void OnPresetChanged(int oldValue, int newValue, void* data)
+static void OnPresetChanged(
+    int oldValue,
+    int newValue,
+    void* data
+)
 {
     if (newValue < 0 || newValue > 4)
         return;
@@ -305,6 +323,7 @@ static void OnPresetChanged(int oldValue, int newValue, void* data)
         ApplyPresetValues(newValue);
 
     SaveInt("GraphicsPreset", preset, "General");
+
     logger->Info("Graphics preset updated.");
 }
 
@@ -356,16 +375,23 @@ DEFINE_SETTING_CALLBACK(OnMotionBlurChanged, MOTION_BLUR)
 DEFINE_SETTING_CALLBACK(OnToneMappingChanged, TONE_MAPPING)
 
 // --------------------------------------------------
-// REGISTER MENU
+// MENU REGISTRATION
 // --------------------------------------------------
 
 #define ADD_CHOICE(index, label, options, maxValue, callback) \
     do { \
         int id = sautils->AddClickableItem( \
-            graphicsTab, label, values[index], 0, maxValue, options, callback \
+            graphicsTab, \
+            label, \
+            values[index], \
+            0, \
+            maxValue, \
+            options, \
+            callback \
         ); \
         if (id >= 0) \
-            settingPointers[index] = sautils->GetSettingValuePointer(id); \
+            settingPointers[index] = \
+                sautils->GetSettingValuePointer(id); \
     } while (0)
 
 static void RegisterGraphicsSettings()
@@ -395,24 +421,26 @@ static void RegisterGraphicsSettings()
     );
 
     if (resolutionId >= 0)
+    {
         settingPointers[RESOLUTION_SCALE] =
             sautils->GetSettingValuePointer(resolutionId);
+    }
 
-    // ANTI-ALIASING
+    // Anti-aliasing
     ADD_CHOICE(AA_METHOD, "Anti-Aliasing Method", aaMethodOptions, 3, OnAAMethodChanged);
     ADD_CHOICE(MSAA_SAMPLES, "MSAA Samples", msaaOptions, 3, OnMSAAChanged);
     ADD_CHOICE(FXAA_QUALITY, "FXAA Quality", qualityOptions, 3, OnFXAAChanged);
     ADD_CHOICE(SMAA_QUALITY, "SMAA Quality", qualityOptions, 3, OnSMAAChanged);
     ADD_CHOICE(SHARPENING, "Sharpening", sharpeningOptions, 3, OnSharpeningChanged);
 
-    // TEXTURE & FILTERING
+    // Texture
     ADD_CHOICE(ANISOTROPIC, "Anisotropic Filtering", anisotropicOptions, 4, OnAnisotropicChanged);
     ADD_CHOICE(TEXTURE_QUALITY, "Texture Quality", qualityOptions, 3, OnTextureQualityChanged);
     ADD_CHOICE(MIPMAP, "Mipmap", mipmapOptions, 1, OnMipmapChanged);
     ADD_CHOICE(TEXTURE_LOD, "Texture LOD Bias", lodOptions, 4, OnTextureLODChanged);
     ADD_CHOICE(TEXTURE_ENHANCEMENT, "Texture Enhancement", effectQualityOptions, 3, OnTextureEnhancementChanged);
 
-    // LIGHTING & SHADOW
+    // Lighting and shadows
     ADD_CHOICE(SHADOW_QUALITY, "Shadow Quality", shadowQualityOptions, 4, OnShadowQualityChanged);
     ADD_CHOICE(SHADOW_FILTER, "Shadow Filtering", shadowFilterOptions, 2, OnShadowFilterChanged);
     ADD_CHOICE(AO_METHOD, "Ambient Occlusion", aoMethodOptions, 2, OnAOMethodChanged);
@@ -421,13 +449,13 @@ static void RegisterGraphicsSettings()
     ADD_CHOICE(HDR, "HDR", onOffOptions, 1, OnHDRChanged);
     ADD_CHOICE(COLOR_CORRECTION, "Color Correction", onOffOptions, 1, OnColorCorrectionChanged);
 
-    // REFLECTION & WATER
+    // Reflection
     ADD_CHOICE(WATER_REFLECTION, "Water Reflection", effectQualityOptions, 3, OnWaterReflectionChanged);
     ADD_CHOICE(SSR, "Screen Space Reflection", effectQualityOptions, 3, OnSSRChanged);
     ADD_CHOICE(REFLECTION_QUALITY, "Reflection Quality", qualityOptions, 3, OnReflectionQualityChanged);
     ADD_CHOICE(REFLECTION_RESOLUTION, "Reflection Resolution", reflectionResolutionOptions, 3, OnReflectionResolutionChanged);
 
-    // RENDERING & POST PROCESSING
+    // Rendering and post-processing
     ADD_CHOICE(RENDER_QUALITY, "Render Quality", qualityOptions, 3, OnRenderQualityChanged);
     ADD_CHOICE(SHADER_QUALITY, "Shader Quality", qualityOptions, 3, OnShaderQualityChanged);
     ADD_CHOICE(POST_PROCESSING, "Post Processing", effectQualityOptions, 3, OnPostProcessingChanged);
@@ -449,7 +477,12 @@ ON_MOD_LOAD()
     logger->SetTag("ExtGrafikGL3.2");
     logger->Info("ExtGrafikGL3.2 loading...");
 
-    preset = cfg->GetInt("GraphicsPreset", 0, "General");
+    preset = cfg->GetInt(
+        "GraphicsPreset",
+        0,
+        "General"
+    );
+
     if (preset < 0 || preset > 4)
         preset = 0;
 
@@ -480,6 +513,18 @@ ON_MOD_LOAD()
     }
 
     RegisterGraphicsSettings();
+
+    // Register configuration values with SAShaderL.
+    shaderBridgeReady = InitExtGrafikShaderBridge(values);
+
+    if (shaderBridgeReady)
+    {
+        logger->Info("SAShaderL bridge: 30 uniforms registered.");
+    }
+    else
+    {
+        logger->Info("SAShaderL unavailable; bridge inactive.");
+    }
 
     cfg->Save();
 
