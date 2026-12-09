@@ -2,6 +2,7 @@
 #include <mod/logger.h>
 #include <mod/config.h>
 #include "isautils.h"
+#include "shader_bridge.h"
 
 MYMODCFGNAME(
     com.drezz.extgrafikgl32,
