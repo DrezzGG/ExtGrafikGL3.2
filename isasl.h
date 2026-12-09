@@ -14,16 +14,20 @@ enum eUniformValueType : uint8_t {
 class ISASL {
 public:
     virtual int GetFeaturesVersion() = 0;
+
     virtual int RegisterUniform(
-        const char*, eUniformValueType, uint8_t,
-        bool, void*
+        const char* name,
+        eUniformValueType type,
+        uint8_t valuesArraySize,
+        bool alwaysUpdate,
+        void* pointer = nullptr
     ) = 0;
-    virtual void SetUniformInt(int, int, int) = 0;
-    virtual void SetUniformUInt(int, int, uint32_t) = 0;
-    virtual void SetUniformFloat(int, int, float) = 0;
-    virtual void SetUniformPtr(int, int, void*) = 0;
-    virtual void ForceUpdateData(int) = 0;
+
+    virtual void SetUniformInt(int id, int dataNum, int value) = 0;
+    virtual void SetUniformUInt(int id, int dataNum, uint32_t value) = 0;
+    virtual void SetUniformFloat(int id, int dataNum, float value) = 0;
+    virtual void SetUniformPtr(int id, int dataNum, void* ptr) = 0;
+    virtual void ForceUpdateData(int id) = 0;
 };
 
-#
-endif
+#endif
