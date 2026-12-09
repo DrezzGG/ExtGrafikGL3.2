@@ -17,7 +17,6 @@ NEEDGAME(com.rockstargames.gtasa)
 
 BEGIN_DEPLIST()
     ADD_DEPENDENCY_VER(net.rusjj.gtasa.utils, 1.3)
-    ADD_DEPENDENCY_VER(net.rusjj.sashader, 1.1)
 END_DEPLIST()
 
 enum SettingIndex
