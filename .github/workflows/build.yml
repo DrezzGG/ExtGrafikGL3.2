@@ -36,9 +36,9 @@ jobs:
             NDK_OUT=build/obj \
             NDK_LIBS_OUT=build/libs
 
-      - name: Upload APK libraries
-        uses: actions/upload-artifact@v4
-        with:
+           - name: Upload plugin libraries
+          uses: actions/upload-artifact@v4
+          with:
           name: ExtGrafikGL3.2-ARM32-ARM64
-          path: build/lib
-          s/**/*.so
+          path: build/libs/**/*.so
+          if-no-files-found: error
