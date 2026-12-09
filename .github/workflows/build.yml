@@ -27,40 +27,25 @@ jobs:
 
       - name: Install Android NDK
         run: |
-          set -e
           yes | sdkmanager --licenses
           sdkmanager --install "ndk;27.2.12479018"
 
       - name: Download Android Mod Loader
         run: |
-          set -e
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git aml-source
           mkdir -p third_party/AndroidModLoader
           cp -r aml-source/mod third_party/AndroidModLoader/
-          test -f third_party/AndroidModLoader/mod/amlmod.h
-          test -f third_party/AndroidModLoader/mod/logger.cpp
-          test -f third_party/AndroidModLoader/mod/config.cpp
 
       - name: Download SAUtils interface
         run: |
-          set -e
           git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git sautils-source
           mkdir -p third_party/SAUtils
           cp sautils-source/isautils.h third_party/SAUtils/
-          test -f third_party/SAUtils/isautils.h
-
-      - name: Verify project files
-        run: |
-          set -e
-          test -f Android.mk
-          test -f Application.mk
-          test -f main.cpp
 
       - name: Build ARM32 and ARM64
         run: |
           set -e
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-
           "$ANDROID_NDK_HOME/ndk-build" \
             NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=Android.mk \
@@ -69,18 +54,32 @@ jobs:
             NDK_LIBS_OUT=build/libs \
             -j2
 
-      - name: Verify compiled libraries
+      - name: Verify libraries and shaders
         run: |
           set -e
-          find build/libs -type f -name "*.so" -print
-
           test -n "$(find build/libs/armeabi-v7a -name '*.so' -print -quit)"
           test -n "$(find build/libs/arm64-v8a -name '*.so' -print -quit)"
+          test -f GTASA/files/shaders/fragment/blur.glsl
+          test -f GTASA/files/shaders/fragment/grading.glsl
 
-      - name: Upload plugin libraries
+      - name: Package plugin and shader assets
+        run: |
+          set -e
+          mkdir -p build/package/libs/armeabi-v7a
+          mkdir -p build/package/libs/arm64-v8a
+          mkdir -p build/package/GTASA/files
+          cp build/libs/armeabi-v7a/*.so build/package/libs/armeabi-v7a/
+          cp build/libs/arm64-v8a/*.so build/package/libs/arm64-v8a/
+          cp -r GTASA/files/. build/package/GTASA/files/
+          cd build/package
+          zip -r ../ExtGrafikGL3.2-FULL.zip .
+
+      - name: Upload complete package
         uses: actions/upload-artifact@v4
         with:
-          name: ExtGrafikGL3.2-ARM32-ARM64
-          path: build/libs/**/*.so
+          name: ExtGrafikGL3.2-FULL
+          path: |
+            build/ExtGrafikGL3.2-FULL.zip
+            build/libs/**/*.so
           if-no-files-found: error
           retention-days: 14
