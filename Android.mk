@@ -17,7 +17,8 @@ LOCAL_SRC_FILES := \
     third_party/AndroidModLoader/mod/config.cpp
 
 LOCAL_C_INCLUDES += \
-    $(LOCAL_PATH)/third_party/AndroidModLoader
+    $(LOCAL_PATH)/third_party/AndroidModLoader \
+    $(LOCAL_PATH)/third_party/SAUtils
 
 LOCAL_CPPFLAGS += -std=c++17 -O2 -DNDEBUG
 LOCAL_LDLIBS += -llog -landroid -lEGL -lGLESv3
