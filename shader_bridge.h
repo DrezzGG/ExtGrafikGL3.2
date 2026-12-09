@@ -1,6 +1,8 @@
 
 #pragma once
 
+#pragma once
+
 #include <stdint.h>
 #include "isasl.h"
 
@@ -42,6 +44,9 @@ static const char* g_ExtGrafikUniformNames[30] = {
 
 inline bool InitExtGrafikShaderBridge(int* values)
 {
+    if (!values)
+        return false;
+
     g_ExtGrafikSASL = (ISASL*)GetInterface("SASL");
 
     if (!g_ExtGrafikSASL)
@@ -65,6 +70,6 @@ inline bool InitExtGrafikShaderBridge(int* values)
             return false;
     }
 
-    retur
-n true;
+    return true;
 }
+
