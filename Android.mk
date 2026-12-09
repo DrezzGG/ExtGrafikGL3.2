@@ -1,3 +1,4 @@
+
 LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)
@@ -5,9 +6,9 @@ include $(CLEAR_VARS)
 LOCAL_MODULE := extgrafikgl32
 
 ifeq ($(TARGET_ARCH_ABI), armeabi-v7a)
-    LOCAL_MODULE_FILENAME := ExtGrafikGL3.2_32
+    LOCAL_MODULE_FILENAME := libExtGrafikGL3.2_32
 else ifeq ($(TARGET_ARCH_ABI), arm64-v8a)
-    LOCAL_MODULE_FILENAME := ExtGrafikGL3.2_64
+    LOCAL_MODULE_FILENAME := libExtGrafikGL3.2_64
 endif
 
 LOCAL_SRC_FILES := main.cpp \
