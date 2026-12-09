@@ -4,10 +4,15 @@ name: Build ExtGrafikGL3.2
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Build ARM32 and ARM64
     runs-on: ubuntu-latest
 
     steps:
@@ -16,29 +21,62 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
 
-      - name: Install NDK
-        run: sdkmanager "ndk;27.2.12479018"
-
-      - name: Download AML source
+      - name: Install Android NDK
         run: |
+          set -e
+          yes | sdkmanager --licenses
+          sdkmanager --install "ndk;27.2.12479018"
+
+      - name: Download Android Mod Loader source
+        run: |
+          set -e
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git aml-source
           mkdir -p third_party/AndroidModLoader
           cp -r aml-source/mod third_party/AndroidModLoader/
+          test -f third_party/AndroidModLoader/mod/amlmod.h
+          test -f third_party/AndroidModLoader/mod/logger.cpp
+
+      - name: Verify build configuration
+        run: |
+          set -e
+          test -f Android.mk
+          test -f Application.mk
+          test -f main.cpp
+          test -d "$ANDROID_HOME/ndk/27.2.12479018"
 
       - name: Build ARM32 and ARM64
         run: |
+          set -e
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+
           "$ANDROID_NDK_HOME/ndk-build" \
             NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=Android.mk \
             NDK_APPLICATION_MK=Application.mk \
             NDK_OUT=build/obj \
-            NDK_LIBS_OUT=build/libs
+            NDK_LIBS_OUT=build/libs \
+            -j2
 
-           - name: Upload plugin libraries
-          uses: actions/upload-artifact@v4
-          with:
+      - name: Verify compiled libraries
+        run: |
+          set -e
+          echo "=== Build output ==="
+          find build/libs -type f -name "*.so" -print
+
+          test -d build/libs/armeabi-v7a
+          test -d build/libs/arm64-v8a
+
+          test -n "$(find build/libs/armeabi-v7a -name '*.so' -print -quit)"
+          test -n "$(find build/libs/arm64-v8a -name '*.so' -print -quit)"
+
+      - name: Upload plugin libraries
+        uses: actions/upload-artifact@v4
+        with:
           name: ExtGrafikGL3.2-ARM32-ARM64
           path: build/libs/**/*.so
           if-no-files-found: error
+          retention-days: 14
